@@ -1,0 +1,222 @@
+name: Release Windows x64
+
+# Manual dispatch builds target_ref, creates/updates the tag at that exact commit, and publishes.
+# Pushing an existing v* tag builds that tag and reuses it if it still points at the same commit.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create/update (vMAJOR.MINOR.PATCH)'
+        required: true
+        default: 'v0.2.0'
+        type: string
+      target_ref:
+        description: 'Branch, tag, or full SHA to build and tag'
+        required: true
+        default: 'main'
+        type: string
+      draft:
+        description: 'Keep the GitHub Release as a draft'
+        required: false
+        default: false
+        type: boolean
+      prerelease:
+        description: 'Mark the GitHub Release as a prerelease'
+        required: false
+        default: false
+        type: boolean
+      move_tag:
+        description: 'Allow force-moving an existing tag that points at another commit'
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-windows-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Godot 4.7.2 Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.target_ref || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Resolve release identity from checked-out commit
+        shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_MOVE_TAG: ${{ inputs.move_tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $tag = "$env:INPUT_TAG".Trim()
+            $draft = "$env:INPUT_DRAFT".ToLowerInvariant()
+            $pre = "$env:INPUT_PRERELEASE".ToLowerInvariant()
+            $move = "$env:INPUT_MOVE_TAG".ToLowerInvariant()
+          } else {
+            $tag = $env:GITHUB_REF_NAME
+            $draft = 'false'
+            $pre = 'false'
+            $move = 'false'
+          }
+          if ($tag -notmatch '^v(?<version>\d+\.\d+\.\d+(?:[-.][0-9A-Za-z.-]+)?)$') { throw "Invalid release tag '$tag'." }
+          if ($draft -notin @('true', 'false') -or $pre -notin @('true', 'false') -or $move -notin @('true', 'false')) { throw 'Boolean workflow inputs had unexpected values.' }
+          $version = $Matches.version
+          $sha = (git rev-parse HEAD).Trim()
+          if ($sha -notmatch '^[0-9a-f]{40}$') { throw "Could not resolve checked-out commit SHA (got '$sha')." }
+          $lines = @(
+            "RELEASE_TAG=$tag",
+            "RELEASE_VERSION=$version",
+            "RELEASE_COMMIT=$sha",
+            "RELEASE_DRAFT=$draft",
+            "RELEASE_PRERELEASE=$pre",
+            "RELEASE_MOVE_TAG=$move"
+          )
+          $lines | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "tag=$tag version=$version commit=$sha draft=$draft prerelease=$pre move_tag=$move"
+
+      - name: Install official Godot 4.7.2 editor (SHA-512 pinned)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip'
+          $expectedSha512 = '83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb709bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993'
+          $zip = Join-Path $env:RUNNER_TEMP 'Godot_v4.7.2-stable_win64.exe.zip'
+          $downloaded = $false
+          for ($attempt = 1; $attempt -le 8; $attempt++) {
+            Write-Host "Downloading official Godot 4.7.2 editor, attempt $attempt/8"
+            & curl.exe -fL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 30 --max-time 1800 -o $zip $url
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $zip -PathType Leaf)) {
+              $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA512).Hash.ToLowerInvariant()
+              if ($actual -eq $expectedSha512) { $downloaded = $true; break }
+              Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+              throw "Godot editor ZIP SHA-512 mismatch: $actual"
+            }
+            if ($attempt -eq 8) { throw 'Godot editor download failed after 8 attempts.' }
+            $delay = [int][Math]::Min(45, [Math]::Pow(2, $attempt) * 2)
+            Write-Warning "Editor download failed (curl exit $LASTEXITCODE); retrying in ${delay}s"
+            Start-Sleep -Seconds $delay
+          }
+          if (-not $downloaded) { throw 'Godot editor download did not complete.' }
+          $editorDir = Join-Path $env:RUNNER_TEMP 'godot-4.7.2-editor'
+          Expand-Archive -LiteralPath $zip -DestinationPath $editorDir -Force
+          $editor = Get-ChildItem -LiteralPath $editorDir -Recurse -Filter 'Godot_v4.7.2-stable_win64.exe' -File | Select-Object -First 1
+          if (-not $editor) { throw 'Godot editor executable missing after extraction.' }
+          $version = (& $editor.FullName --version 2>&1 | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -ne '4.7.2.stable.official.ed1daf0bf') { throw "Unexpected Godot version: '$version'" }
+          "GODOT_EXE=$($editor.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "GODOT_EXE=$($editor.FullName) version=$version"
+
+      - name: Fetch official 4.7.2 Windows x64 export templates (partial ZIP, CRC pinned)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dataRoot = Join-Path $env:RUNNER_TEMP 'godot-templates-appdata'
+          $ok = $false
+          for ($attempt = 1; $attempt -le 4; $attempt++) {
+            Write-Host "Fetching Windows templates, attempt $attempt/4"
+            & python scripts/prepare-godot-templates.py --data-root $dataRoot --workers 16 --chunk-size 1048576
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            if ($attempt -eq 4) { throw 'Windows export template download failed after 4 attempts.' }
+            $delay = [int][Math]::Min(30, [Math]::Pow(2, $attempt) * 2)
+            Write-Warning "Template fetch failed (exit $LASTEXITCODE); retrying in ${delay}s"
+            Start-Sleep -Seconds $delay
+          }
+          if (-not $ok) { throw 'Windows export templates are unavailable.' }
+          $templateDir = Join-Path $dataRoot 'Godot\export_templates\4.7.2.stable'
+          "GODOT_TEMPLATES=$templateDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "GODOT_TEMPLATES=$templateDir"
+
+      - name: Build Windows x64 release (isolated staging, smoke test, verified ZIP)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & pwsh -NoProfile -File scripts/build-windows.ps1 `
+            -ProjectPath "$env:GITHUB_WORKSPACE" `
+            -GodotExe "$env:GODOT_EXE" `
+            -TemplateDir "$env:GODOT_TEMPLATES" `
+            -Version "$env:RELEASE_VERSION" `
+            -OutputDir "$env:GITHUB_WORKSPACE\dist" `
+            -WorkRoot "$env:RUNNER_TEMP\se-release-build" `
+            -Repository "$env:GITHUB_REPOSITORY"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content -LiteralPath dist\SHA256SUMS.txt
+          Get-Content -LiteralPath dist\release-manifest.json
+
+      - name: Keep workflow build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMBERLINE-${{ env.RELEASE_TAG }}-win64
+          path: |
+            dist/EMBERLINE-${{ env.RELEASE_TAG }}-win64.zip
+            dist/SHA256SUMS.txt
+            dist/release-manifest.json
+            dist/logs/**
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish preflight (dry run, no remote changes)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & pwsh -NoProfile -File scripts/publish-release.ps1 `
+            -Repository "$env:GITHUB_REPOSITORY" `
+            -Tag "$env:RELEASE_TAG" `
+            -DistDir "$env:GITHUB_WORKSPACE\dist" `
+            -NotesFile "$env:GITHUB_WORKSPACE\CHANGELOG.md" `
+            -Commitish "$env:RELEASE_COMMIT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Create/update tag and Release, upload with backoff, verify remote size and digest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $arguments = @(
+            '-NoProfile', '-File', 'scripts/publish-release.ps1',
+            '-Repository', "$env:GITHUB_REPOSITORY",
+            '-Tag', "$env:RELEASE_TAG",
+            '-DistDir', "$env:GITHUB_WORKSPACE\dist",
+            '-NotesFile', "$env:GITHUB_WORKSPACE\CHANGELOG.md",
+            '-Commitish', "$env:RELEASE_COMMIT",
+            '-Title', "RUN AND GUN $env:RELEASE_TAG (EMBERLINE)",
+            '-MaxAttempts', '8',
+            '-BaseDelaySeconds', '2',
+            '-Execute'
+          )
+          if ($env:RELEASE_DRAFT -eq 'true') { $arguments += '-Draft' }
+          if ($env:RELEASE_PRERELEASE -eq 'true') { $arguments += '-Prerelease' }
+          if ($env:RELEASE_MOVE_TAG -eq 'true') { $arguments += '-MoveTag' }
+          & pwsh @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content -LiteralPath dist\remote-verification.json
+
+      - name: Save remote verification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMBERLINE-${{ env.RELEASE_TAG }}-remote-verification
+          path: dist/remote-verification.json
+          if-no-files-found: error
+          retention-days: 30

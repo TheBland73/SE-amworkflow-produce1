@@ -1,0 +1,174 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[INFO] Flow=Boot
+=== VERIFY START engine=4.7.2-stable (official) ===
+[PASS] Engine is Godot 4.7.x | 4.7.2-stable (official)
+[PASS] Harness boot state is Boot | state=Boot
+[ERROR] E_ILLEGAL_TRANSITION Boot -> Playing
+[PASS] Illegal Boot->Playing rejected (E_ILLEGAL_TRANSITION)
+[ERROR] E_ILLEGAL_TRANSITION Boot -> Result
+[PASS] Illegal Boot->Result rejected
+[INFO] Flow=Title
+[PASS] Boot->Title accepted | state=Title
+[PASS] Boot->Title loads Title scene | state=Title
+[PASS] Title scene with start button loaded
+[ERROR] E_ILLEGAL_TRANSITION Title -> Result
+[PASS] Illegal Title->Result rejected (E_ILLEGAL_TRANSITION)
+[ERROR] E_ILLEGAL_TRANSITION Title -> Boot
+[PASS] Illegal Title->Boot rejected
+[INFO] Flow=Playing
+[PASS] Start button requests Playing | state=Playing
+[INFO] Level ready enemies=4 (melee=2 ranged=2) pickups=2 player_hp=5
+[PASS] Title start button loads Level01 scene
+[PASS] Level spawns 4 enemies (alive 4) | total=4 alive=4
+[PASS] 2 MeleeCharger + 2 RangedShooter | melee=2 ranged=2
+[PASS] Enemy groups populated
+[PASS] Player spawned
+[PASS] Player HP from Tuning | hp=5/5
+[PASS] Player speed from Tuning | speed=180.0
+[PASS] get_status() Playing with zero kills and empty hint | { "flow": "Playing", "enemy_alive_count": 4, "kill_count": 0, "total_enemy_count": 4, "player_hp": 5, "elapsed_ms": 100, "hint_text": "" }
+[PASS] 2 heal pickups configured from Tuning | amount=2 radius=28.0
+[PASS] check_clear: enemies + not in goal -> Playing, hint empty | hint=''
+[WARN] E_GOAL_BLOCKED 敌人未清空，1 个敌人仍存活
+[PASS] check_clear: enemies + in goal -> blocked, hint locked | state=2 hint='清空敌人后通关'
+[PASS] check_clear: cleared + not in goal -> Playing, hint go | state=2 hint='敌人已清，前往终点'
+[PASS] enemy_alive_count never negative at 0
+[PASS] hint resets when enemies restored and away from goal | alive=4
+[PASS] Spawn rests on ground y=468 | pos=(120.0,468.0) on_floor=true
+[PASS] Space jump rises (gravity arc) | min_y=352.8 (start 468)
+[PASS] Player lands back on ground after jump | pos=(120.0,468.0)
+[PASS] D/move_right walks right | dx=75.0 px in 25 physics frames
+[INFO] RangedShooter fire dmg=1 speed=320.0 facing=1
+[PASS] Gravity + one-way platform collision lands at top y=372 | pos=(1100.0,372.0) on_floor=true
+[INFO] RangedShooter fire dmg=1 speed=320.0 facing=-1
+[PASS] RangedShooters return to Aim state
+[INFO] RangedShooter fire dmg=1 speed=320.0 facing=1
+[INFO] RangedShooter fire dmg=1 speed=320.0 facing=-1
+[PASS] RangedShooter telegraphs with Windup before firing
+[PASS] RangedShooter fires an enemy projectile | enemy_bullets_before=2
+[PASS] Enemy projectile speed/damage come from Tuning | speed=320.0 dmg=1
+[PASS] Enemy projectile is aimed downward at player's position (player below shooter) | vel=(273.4,166.3)
+[PASS] Player untouched while away from enemy projectiles | hp=5
+[INFO] Feedback hit hitstop=3 flash=100ms shake=4.0/120ms sfx=hit played=true
+[INFO] RangedShooter hit dmg=99 hp=0/6 state=2
+[INFO] Enemy down kill_count=1/4 alive=3
+[INFO] Feedback hit hitstop=3 flash=100ms shake=4.0/120ms sfx=hit played=true
+[INFO] RangedShooter hit dmg=99 hp=0/6 state=2
+[INFO] Enemy down kill_count=2/4 alive=2
+[PASS] Two RangedShooters killed: kill_count=2 alive=2 | kills=2 alive=2
+[PASS] Kill hits recorded by Feedback (kind=hit) | hit_events=2
+[PASS] Hit SFX requested from AudioBank and played | sfx=hit played=true
+[PASS] MeleeCharger params from Tuning | speed=260.0 dmg=1 recover=800
+[INFO] MeleeCharger charge dmg=1 speed=260.0
+[PASS] MeleeCharger telegraphs (Windup) then enters Charge | saw_windup=true saw_charge=true
+[PASS] MeleeCharger stays put during its windup telegraph | windup_x=680.0 charge_start_x=680.0
+[PASS] MeleeCharger dashes toward player (leftward) | distance=147.3px over 33 physics frames
+[PASS] MeleeCharger enters Recover/Idle after charge | state=3
+[PASS] MeleeCharger returns to Idle after Recover | state=0
+[INFO] MeleeCharger charge dmg=1 speed=260.0
+[INFO] Feedback hurt hitstop=3 flash=100ms shake=4.0/120ms sfx=hurt played=true
+[INFO] Player hurt amount=1 hp=4/5 invuln_ms=1000
+[PASS] MeleeCharger collision damages the player | hp 5 -> 4, hurt_count 0 -> 1
+[PASS] Melee damage equals Tuning melee_damage | hp=4 hurt_count=1
+[PASS] Hurt applies invulnerability frames and Feedback hurt event | invuln_ms=1000 hurt_events+1
+[PASS] Hurt triggers hitstop pause + hurt SFX played | paused=true payload={ "kind": "hurt", "sound": "hurt", "hitstop_frames": 3, "flash_duration_ms": 100, "shake_amplitude": 4.0, "shake_duration_ms": 120, "sfx_played": true }
+[PASS] Hitstop/flash/shake values match Tuning | { "kind": "hurt", "sound": "hurt", "hitstop_frames": 3, "flash_duration_ms": 100, "shake_amplitude": 4.0, "shake_duration_ms": 120, "sfx_played": true }
+[PASS] Invulnerability frames reject an immediate second hit | hp stays 4
+[PASS] Hitstop auto-releases; tree unpaused | paused=false left=0
+[PASS] Camera offset and hurt flash restored after timers | cam_offset=(0.0, 0.0) player.flash=0.00
+[INFO] Feedback pickup flash=100ms sfx=pickup played=true
+[INFO] Pickup consumed type=heal healed=1 hp=4->5 radius=28.0 consumed=true
+[PASS] Heal pickup consumed on first trigger | hp 4 -> 5 (expected 5)
+[PASS] Heal amount from Tuning, clamped to max HP | hp=5/5
+[WARN] E_PICKUP_ALREADY_CONSUMED 拾取道具已被消费，忽略重复触发
+[PASS] Repeated pickup trigger is ignored (E_PICKUP_ALREADY_CONSUMED) | hp stays 5
+[PASS] Pickup feedback: flash + SFX, no hitstop | { "kind": "pickup", "sound": "pickup", "hitstop_frames": 0, "flash_duration_ms": 100, "shake_amplitude": 0.0, "shake_duration_ms": 0, "sfx_played": true }
+[PASS] Pickup HUD toast text + timer armed | toast='拾取治疗道具  +1 生命' (1500 ms)
+[PASS] Consumed pickup node freed after deferred cleanup
+[PASS] Second pickup remains available
+[PASS] Player alive before attack tests | hp=5
+[PASS] J spawns exactly one normal projectile | count 0 -> 1
+[PASS] Normal shot: Tuning damage, flies toward facing, non-piercing | dmg=2 vel=(760.0, 0.0)
+[PASS] Normal attack enters cooldown | cd=317ms
+[PASS] J during cooldown spawns no extra bullet
+[PASS] Skill starts ready (K cooldown 0)
+[INFO] Skill cast pierce dmg=4 speed=520.0 cooldown_ms=3000
+[PASS] K spawns one skill projectile | count=1
+[PASS] Skill is high-damage piercing shot | dmg=4 pierce=true
+[PASS] Skill projectile speed from Tuning | speed=520.0
+[PASS] Skill starts Tuning cooldown | cd=2967ms left=2967
+[ERROR] E_SKILL_ON_COOLDOWN 技能冷却中，剩余 2934 ms
+[PASS] K during cooldown is rejected (E_SKILL_ON_COOLDOWN logged) | cd=2900ms
+[INFO] Feedback hit hitstop=3 flash=100ms shake=4.0/120ms sfx=hit played=true
+[INFO] MeleeCharger hit dmg=2 hp=6/8 state=0
+[PASS] Normal shot hits MeleeCharger_2 for Tuning damage + Feedback hit | hp 8 -> 6 hit_events+1
+[PASS] MeleeCharger_2 at 6/8 HP after normal shot | hp=6
+[INFO] Feedback hit hitstop=3 flash=100ms shake=4.0/120ms sfx=hit played=true
+[INFO] MeleeCharger hit dmg=4 hp=2/8 state=0
+[PASS] Skill shot pierced MeleeCharger_2 for Tuning skill damage | hp 8 -> 2 hit_events+2
+[PASS] MeleeCharger_2 at 2/8 HP after normal + skill (8 -> 6 -> 2) | hp=2
+[PASS] Skill & normal cooldowns recover to 0 | skill_cd=0.0 normal_cd=0.0
+[INFO] Skill cast pierce dmg=4 speed=520.0 cooldown_ms=3000
+[PASS] K is usable again after cooldown | cd=2950ms
+[INFO] Feedback hit hitstop=3 flash=100ms shake=4.0/120ms sfx=hit played=true
+[INFO] MeleeCharger hit dmg=4 hp=0/8 state=0
+[INFO] Enemy down kill_count=3/4 alive=1
+[PASS] Second skill shot kills MeleeCharger_2: kill_count=3 alive=1 | kills=3 alive=1
+[PASS] Every landed shot produced a Feedback hit event | hit_events+3
+[PASS] Enemies remain: hint stays empty while away from goal | hint=''
+[WARN] E_GOAL_BLOCKED 敌人未清空，1 个敌人仍存活
+[PASS] Standing in goal portal with 1 enemy alive does NOT win | state=Playing in_goal=true
+[PASS] Goal-blocked hint shown in HUD while enemies live | hint='清空敌人后通关'
+[PASS] Run timer accumulates | elapsed_ms=12883
+[INFO] Feedback hit hitstop=3 flash=100ms shake=4.0/120ms sfx=hit played=true
+[INFO] MeleeCharger hit dmg=99 hp=0/8 state=0
+[INFO] Enemy down kill_count=4/4 alive=0
+[PASS] All 4 enemies dead: alive=0 kill_count=4 (never negative) | alive=0 kills=4
+[INFO] Run finished victory=true kills=4/4 elapsed_ms=12899 hp=5 hurt=1
+[INFO] Flow=Result
+[INFO] Result shown victory=true kills=4/4 elapsed_ms=12899 hp=5 hurt=1
+[PASS] Cleared + in goal -> Flow Result screen | state=Result
+[PASS] Level counters at final kill are zeroed/sane (alive=0, kills=4) | snapshot={ "flow": "Playing", "enemy_alive_count": 0, "kill_count": 4, "total_enemy_count": 4, "player_hp": 5, "elapsed_ms": 12883, "hint_text": "清空敌人后通关" }
+[PASS] Victory run_stats snapshot correct | { "victory": true, "kill_count": 4, "total_enemy_count": 4, "elapsed_ms": 12899, "player_hp": 5, "player_max_hp": 5, "hurt_count": 1, "hint_text": "" }
+[PASS] Victory title label | 突围成功!
+[PASS] Result kills label shows 4 / 4 | 击杀数：4 / 4
+[PASS] Result time label populated | 用时：12.9 秒
+[PASS] Result HP label populated | 剩余生命：5 / 5
+[PASS] Result panel shows 重试 and 返回标题 buttons
+[ERROR] E_RESULT_INPUT_LOCKED attack_normal
+[PASS] Result holds input lock; attack blocked (E_RESULT_INPUT_LOCKED)
+[INFO] Flow=Playing
+[PASS] btn_retry requests Playing | state=Playing
+[INFO] Level ready enemies=4 (melee=2 ranged=2) pickups=2 player_hp=5
+[PASS] btn_retry reloads Level01
+[PASS] Retry starts a clean run (4 enemies, hp full, stats cleared, unpaused) | alive=4 kills=0 hp=5
+[PASS] Playing releases input lock
+[INFO] Feedback hurt hitstop=3 flash=100ms shake=4.0/120ms sfx=hurt played=true
+[INFO] Player hurt amount=99 hp=0/5 invuln_ms=1000
+[INFO] Player down hp=0
+[INFO] Run finished victory=false kills=0/4 elapsed_ms=100 hp=0 hurt=1
+[INFO] Flow=Result
+[PASS] Lethal damage drops player to 0 HP | hp=0 alive=false
+[INFO] Result shown victory=false kills=0/4 elapsed_ms=100 hp=0 hurt=1
+[PASS] Player death -> Result screen | state=Result
+[PASS] Defeat run_stats snapshot correct | { "victory": false, "kill_count": 0, "total_enemy_count": 4, "elapsed_ms": 100, "player_hp": 0, "player_max_hp": 5, "hurt_count": 1, "hint_text": "生命耗尽，突围失败" }
+[PASS] Defeat panel shows 突围失败, 0 / 4 kills, 0 HP | 突围失败 | 击杀数：0 / 4 | 剩余生命：0 / 5
+[PASS] Defeat subtitle + input lock active | 生命耗尽 · 倒在了突围途中
+[INFO] Flow=Title
+[PASS] btn_back_title requests Title | state=Title
+[PASS] btn_back_title loads Title scene
+[PASS] Title UI restored
+[INFO] Flow=Playing
+[INFO] Level ready enemies=4 (melee=2 ranged=2) pickups=2 player_hp=5
+[PASS] Title start works again after returning from Result
+[PASS] Third run is fresh and playable (4 enemies, full HP)
+[PASS] Feedback history recorded during session | events=9 counts={ "hit": 6, "hurt": 2, "pickup": 1 }
+=== VERIFY SUMMARY passed=107 failed=0 ===
+Godot_v4.7.2-stable_win64.exe : WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+所在位置 行:1 字符: 598
++ ... TEXITCODE"; & $exe --headless --path $root --fixed-fps 60 res://tests ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (WARNING: 4 Obje...` for details).:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: cleanup (core/object/object.cpp:2536)

@@ -1,0 +1,10 @@
+# Local Godot import cache, build output, packaging workdirs and caches
+.godot/
+.se/
+runs/
+dist/
+cache/
+work/
+build/
+__pycache__/
+*.pyc
